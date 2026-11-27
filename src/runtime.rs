@@ -8,7 +8,7 @@ use std::{
 use ratatui::backend::Backend;
 use thiserror::Error;
 
-use crate::{drivers::Driver, element::Element};
+use crate::{drivers::Driver, element::Element, layout::{LogicalRect, Viewport}};
 
 pub trait Event: Any + Send {}
 
@@ -84,6 +84,7 @@ pub enum RuntimeError {
 pub struct Context {
     pub handle: RuntimeHandle,
     pub shutdown_requested: bool,
+    pub viewport: Viewport,
 }
 
 impl Context {
@@ -92,6 +93,7 @@ impl Context {
         let context = Context {
             handle: RuntimeHandle { inner: tx },
             shutdown_requested: false,
+            viewport: Viewport::default(),
         };
         (context, rx)
     }
