@@ -72,18 +72,6 @@ impl LogicalRect {
     }
 }
 
-pub struct Viewport {
-    visible: LogicalRect,
-}
-
-impl Default for Viewport {
-    fn default() -> Self {
-        Self {
-            visible: LogicalRect::zeroed(),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::LogicalRect;
