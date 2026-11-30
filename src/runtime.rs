@@ -8,7 +8,7 @@ use std::{
 use ratatui::backend::Backend;
 use thiserror::Error;
 
-use crate::{drivers::Driver, element::Element};
+use crate::{drivers::Driver, element::Element, ui::Ui};
 
 pub trait Event: Any + Send {}
 
@@ -32,7 +32,8 @@ impl<T: Element> Runtime<T> {
         driver.terminal().draw(|frame| {
             let rect = frame.area();
             let buffer = frame.buffer_mut();
-            self.root.clone().render(&mut self.context, buffer, rect);
+            let ui = Ui::render(&mut self.context, buffer, rect.into());
+            self.root.clone().build(ui);
         })?;
 
         Ok(())
@@ -40,9 +41,8 @@ impl<T: Element> Runtime<T> {
 
     pub fn update(&mut self) {
         let mut propagate_event = |event: &Box<dyn Event>| {
-            self.root
-                .clone()
-                .update(&mut self.context, event.as_ref());
+            let ui = Ui::update(&mut self.context, event.as_ref());
+            self.root.clone().build(ui);
         };
 
         let deadline = Instant::now() + Duration::from_millis(16);

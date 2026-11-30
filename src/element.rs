@@ -3,20 +3,17 @@ use std::{cell::RefCell, ops::Deref};
 use ratatui::buffer::Buffer;
 
 use crate::{
-    layout::LogicalRect, runtime::{Context, Event}, ui::Ui,
+    layout::LogicalRect,
+    runtime::{Context, Event},
+    ui::Ui,
 };
 
 pub trait Element: Clone {
     fn run(self, c: Component);
 
-    fn render(self, context: &mut Context, buffer: &mut Buffer, rect: impl Into<LogicalRect>) {
-        let ui = RefCell::new(Ui::render(context, buffer, rect.into()));
-        self.run(Component { ui })
-    }
-
-    fn update(self, context: &mut Context, event: &dyn Event) {
-        let ui = RefCell::new(Ui::update(context, event));
-        self.run(Component { ui })
+    fn build(self, ui: Ui) {
+        let ui = RefCell::new(ui);
+        self.run(Component { ui });
     }
 }
 

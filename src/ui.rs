@@ -1,6 +1,10 @@
 use ratatui::buffer::Buffer;
 
-use crate::{element::Element, layout::LogicalRect, runtime::{Context, Event}};
+use crate::{
+    element::Element,
+    layout::LogicalRect,
+    runtime::{Context, Event},
+};
 
 pub struct Ui<'a> {
     context: &'a mut Context,
@@ -9,7 +13,11 @@ pub struct Ui<'a> {
 }
 
 impl<'a> Ui<'a> {
-    pub(crate) fn render(context: &'a mut Context, buffer: &'a mut Buffer, rect: LogicalRect) -> Self {
+    pub(crate) fn render(
+        context: &'a mut Context,
+        buffer: &'a mut Buffer,
+        rect: LogicalRect,
+    ) -> Self {
         Self {
             context,
             pass: Pass::Render { buffer, rect },
@@ -28,11 +36,19 @@ impl<'a> Ui<'a> {
 
 impl Ui<'_> {
     pub fn element(&mut self, element: impl Element) {
-        match self.pass {
-            Pass::Render { ref mut buffer, rect } => element.render(self.context, buffer, rect),
-            Pass::Update { event } => element.update(self.context, event),
+        let ui = Ui {
+            context: self.context,
+            pass: match self.pass {
+                Pass::Render {
+                    ref mut buffer,
+                    rect,
+                } => Pass::Render { buffer, rect },
+                Pass::Update { event } => Pass::Update { event },
+            },
+            options: UiOptions::default(),
         };
 
+        element.build(ui);
         self.reset();
     }
 
