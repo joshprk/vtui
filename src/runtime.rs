@@ -30,9 +30,7 @@ impl<T: Element> Runtime<T> {
         RuntimeError: From<<<D as Driver>::Backend as Backend>::Error>,
     {
         driver.terminal().draw(|frame| {
-            let rect = frame.area();
-            let buffer = frame.buffer_mut();
-            let ui = Ui::render(&mut self.context, buffer, rect.into());
+            let ui = Ui::render(&mut self.context, frame.buffer_mut());
             self.root.clone().build(ui);
         })?;
 

@@ -13,11 +13,8 @@ pub struct Ui<'a> {
 }
 
 impl<'a> Ui<'a> {
-    pub(crate) fn render(
-        context: &'a mut Context,
-        buffer: &'a mut Buffer,
-        rect: LogicalRect,
-    ) -> Self {
+    pub(crate) fn render(context: &'a mut Context, buffer: &'a mut Buffer) -> Self {
+        let rect = buffer.area.into();
         Self {
             context,
             pass: Pass::Render { buffer, rect },
