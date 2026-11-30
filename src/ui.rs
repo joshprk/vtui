@@ -2,68 +2,30 @@ use ratatui::buffer::Buffer;
 
 use crate::{
     element::Element,
-    layout::LogicalRect,
     runtime::{Context, Event},
 };
 
-pub struct Ui<'a> {
-    context: &'a mut Context,
-    pass: Pass<'a>,
-    options: UiOptions,
+pub enum Ui<'a> {
+    Render {
+        context: &'a mut Context,
+        buffer: &'a mut Buffer,
+    },
+    Update {
+        context: &'a mut Context,
+        event: &'a dyn Event,
+    },
 }
 
 impl<'a> Ui<'a> {
-    pub(crate) fn render(context: &'a mut Context, buffer: &'a mut Buffer) -> Self {
-        let rect = buffer.area.into();
-        Self {
-            context,
-            pass: Pass::Render { buffer, rect },
-            options: UiOptions::default(),
-        }
-    }
-
-    pub(crate) fn update(context: &'a mut Context, event: &'a dyn Event) -> Self {
-        Self {
-            context,
-            pass: Pass::Update { event },
-            options: UiOptions::default(),
-        }
-    }
-}
-
-impl Ui<'_> {
-    pub fn element(&mut self, element: impl Element) {
-        let ui = Ui {
-            context: self.context,
-            pass: match self.pass {
-                Pass::Render {
-                    ref mut buffer,
-                    rect,
-                } => Pass::Render { buffer, rect },
-                Pass::Update { event } => Pass::Update { event },
+    pub fn element(&'a mut self, element: impl Element) {
+        let ui = match self {
+            Self::Update { context, event } => Self::Update {
+                context,
+                event: *event,
             },
-            options: UiOptions::default(),
+            Self::Render { context, buffer } => Self::Render { context, buffer },
         };
 
         element.build(ui);
-        self.reset();
     }
-
-    pub fn reset(&mut self) -> &mut Self {
-        self.options = UiOptions::default();
-        self
-    }
-}
-
-#[derive(Default)]
-struct UiOptions;
-
-enum Pass<'a> {
-    Render {
-        buffer: &'a mut Buffer,
-        rect: LogicalRect,
-    },
-    Update {
-        event: &'a dyn Event,
-    },
 }
