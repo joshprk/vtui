@@ -769,8 +769,6 @@ dependencies = [
  "crossterm",
  "ratatui",
  "thiserror",
- "unicode-segmentation",
- "unicode-width",
  "vtui-macros",
 ]
 
