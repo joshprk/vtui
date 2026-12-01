@@ -30,10 +30,8 @@ impl<T: Element> Runtime<T> {
         RuntimeError: From<<<D as Driver>::Backend as Backend>::Error>,
     {
         driver.terminal().draw(|frame| {
-            let ui = Ui::Render {
-                context: &mut self.context,
-                buffer: frame.buffer_mut(),
-            };
+            let rect = frame.area().into();
+            let ui = Ui::render(&mut self.context, frame.buffer_mut(), rect);
             self.root.clone().build(ui);
         })?;
 
@@ -42,10 +40,7 @@ impl<T: Element> Runtime<T> {
 
     pub fn update(&mut self) {
         let mut propagate_event = |event: &Box<dyn Event>| {
-            let ui = Ui::Update {
-                context: &mut self.context,
-                event: event.as_ref(),
-            };
+            let ui = Ui::update(&mut self.context, event.as_ref());
             self.root.clone().build(ui);
         };
 
