@@ -77,7 +77,7 @@ mod tests {
     use super::LogicalRect;
 
     #[test]
-    fn intersection_clips_overlap_and_zeroes_disjoint_rectangles() {
+    fn intersection_clips_overlap_and_zeroes_disjoint_dimensions() {
         let rect = LogicalRect {
             x: -4,
             y: 2,
@@ -120,7 +120,12 @@ mod tests {
                     width: 2,
                     height: 3,
                 },
-                LogicalRect::zeroed(),
+                LogicalRect {
+                    x: 6,
+                    y: 3,
+                    width: 0,
+                    height: 0,
+                },
             ),
             (
                 LogicalRect {
@@ -129,7 +134,12 @@ mod tests {
                     width: 2,
                     height: 3,
                 },
-                LogicalRect::zeroed(),
+                LogicalRect {
+                    x: -2,
+                    y: 10,
+                    width: 0,
+                    height: 0,
+                },
             ),
         ] {
             assert_eq!(rect.intersection(other), expected);

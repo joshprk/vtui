@@ -1,5 +1,3 @@
-use core::hash::Hash;
-
 use ratatui::buffer::Buffer;
 
 use crate::{
@@ -30,11 +28,9 @@ impl<'a> UiPass<'a> {
     }
 }
 
-struct UiOptions;
 
 pub struct Ui<'a> {
     context: &'a mut Context,
-    options: UiOptions,
     pass: UiPass<'a>,
 }
 
@@ -42,7 +38,6 @@ impl<'a> Ui<'a> {
     pub fn render(context: &'a mut Context, buffer: &'a mut Buffer, rect: LogicalRect) -> Self {
         Self {
             context,
-            options: UiOptions,
             pass: UiPass::Render { buffer, rect },
         }
     }
@@ -50,7 +45,6 @@ impl<'a> Ui<'a> {
     pub fn update(context: &'a mut Context, event: &'a dyn Event) -> Self {
         Self {
             context,
-            options: UiOptions,
             pass: UiPass::Update { event },
         }
     }
@@ -58,12 +52,7 @@ impl<'a> Ui<'a> {
     pub fn element(&'a mut self, element: impl Element) {
         element.build(Self {
             context: self.context,
-            options: UiOptions,
             pass: self.pass.reborrow(),
         });
     }
-}
-
-impl Ui<'_> {
-    pub fn key<K: Eq + Hash>(&mut self, key: K) {}
 }
