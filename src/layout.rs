@@ -47,10 +47,8 @@ impl Region {
 
     /// Determines if this rectangle intersects another.
     pub fn intersects(self, other: Self) -> bool {
-        self.y < other.y + other.height
-            && self.y + self.height > other.y
-            && self.x < other.x + other.width
-            && self.x + self.width > other.x
+        self.x.max(other.x) < self.right().min(other.right())
+            && self.y.max(other.y) < self.bottom().min(other.bottom())
     }
 
     /// The x-value of the rectangle's right edge.
@@ -86,6 +84,44 @@ mod tests {
             height: 7,
         };
         for (other, expected) in [
+            (
+                Region {
+                    x: 5,
+                    width: 0,
+                    ..rect
+                },
+                Region {
+                    x: 5,
+                    y: 2,
+                    ..Region::zeroed()
+                },
+            ),
+            (
+                Region {
+                    y: 3,
+                    height: 0,
+                    ..rect
+                },
+                Region {
+                    x: -4,
+                    y: 3,
+                    ..Region::zeroed()
+                },
+            ),
+            (
+                Region {
+                    x: 1,
+                    y: 4,
+                    width: i32::MAX,
+                    height: i32::MAX,
+                },
+                Region {
+                    x: 1,
+                    y: 4,
+                    width: 5,
+                    height: 5,
+                },
+            ),
             (
                 Region {
                     x: -1,
