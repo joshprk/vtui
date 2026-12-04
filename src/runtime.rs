@@ -8,7 +8,10 @@ use std::{
 use ratatui::backend::Backend;
 use thiserror::Error;
 
-use crate::{drivers::Driver, element::Element, ui::Ui};
+use crate::{
+    drivers::Driver,
+    element::{Element, Ui},
+};
 
 pub trait Event: Any + Send {}
 
@@ -30,27 +33,36 @@ impl<T: Element> Runtime<T> {
         RuntimeError: From<<<D as Driver>::Backend as Backend>::Error>,
     {
         driver.terminal().draw(|frame| {
-            let rect = frame.area().into();
-            let ui = Ui::render(&mut self.context, frame.buffer_mut(), rect);
-            self.root.clone().build(ui);
+            let buffer = frame.buffer_mut();
+            let area = buffer.area.into();
+            Ui::Render {
+                context: &mut self.context,
+                buffer,
+                area,
+            }
+            .element(self.root.clone());
         })?;
 
         Ok(())
     }
 
     pub fn update(&mut self) {
-        let mut propagate_event = |event: &Box<dyn Event>| {
-            let ui = Ui::update(&mut self.context, event.as_ref());
-            self.root.clone().build(ui);
+        let mut propagate_event = |event: &dyn Event| {
+            Ui::Update {
+                context: &mut self.context,
+                event,
+                listeners: Vec::new(),
+            }
+            .element(self.root.clone());
         };
 
         let deadline = Instant::now() + Duration::from_millis(16);
         let event = self.bus.recv().unwrap();
 
-        propagate_event(&event);
+        propagate_event(event.as_ref());
 
         while let Ok(event) = self.bus.recv_timeout(deadline - Instant::now()) {
-            propagate_event(&event);
+            propagate_event(event.as_ref());
         }
     }
 

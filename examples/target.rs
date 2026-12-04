@@ -3,9 +3,8 @@ use vtui::{events::MouseDown, prelude::*};
 #[component]
 fn App(c: Component) {
     c.compose(|ui| {
-        ui.element(Button {
-            label: "Click me".into(),
-        });
+        let label = String::from("Click me");
+        ui.element(Button { label });
     });
 }
 
