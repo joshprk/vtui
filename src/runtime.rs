@@ -52,21 +52,28 @@ impl<T: Element> Runtime<T> {
     }
 
     pub fn update(&mut self) {
-        let mut propagate_event = |event: &dyn Event| {
+        let deadline = Instant::now() + Duration::from_millis(16);
+        let mut event = self.bus.recv().unwrap();
+
+        loop {
             let pass = Pass::Update {
-                event,
+                event: event.as_ref(),
                 deferred: Default::default(),
             };
+
             Ui::root(&mut self.context, pass).run(self.root.clone());
-        };
 
-        let budget = Instant::now() + Duration::from_millis(16);
-        let event = self.bus.recv().unwrap();
+            let remaining = deadline.saturating_duration_since(Instant::now());
 
-        propagate_event(event.as_ref());
+            if remaining.is_zero() || self.should_exit() {
+                break;
+            }
 
-        while let Ok(event) = self.bus.recv_timeout(budget - Instant::now()) {
-            propagate_event(event.as_ref());
+            let Ok(next) = self.bus.recv_timeout(remaining) else {
+                break;
+            };
+
+            event = next;
         }
     }
 
