@@ -1,14 +1,15 @@
 use ratatui::layout::Rect;
 
+/// A rectangular area in virtual-screen coordinates, before clipping to the terminal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LogicalRect {
+pub struct Region {
     pub x: i32,
     pub y: i32,
     pub width: i32,
     pub height: i32,
 }
 
-impl From<Rect> for LogicalRect {
+impl From<Rect> for Region {
     fn from(rect: Rect) -> Self {
         Self {
             x: rect.x as i32,
@@ -19,7 +20,7 @@ impl From<Rect> for LogicalRect {
     }
 }
 
-impl LogicalRect {
+impl Region {
     /// Returns the intersection rectangle of this rectangle and another.
     pub fn intersection(self, other: Self) -> Self {
         let x1 = self.x.max(other.x);
@@ -74,11 +75,11 @@ impl LogicalRect {
 
 #[cfg(test)]
 mod tests {
-    use super::LogicalRect;
+    use super::Region;
 
     #[test]
     fn intersection_clips_overlap_and_zeroes_disjoint_dimensions() {
-        let rect = LogicalRect {
+        let rect = Region {
             x: -4,
             y: 2,
             width: 10,
@@ -86,13 +87,13 @@ mod tests {
         };
         for (other, expected) in [
             (
-                LogicalRect {
+                Region {
                     x: -1,
                     y: -2,
                     width: 9,
                     height: 8,
                 },
-                LogicalRect {
+                Region {
                     x: -1,
                     y: 2,
                     width: 7,
@@ -100,13 +101,13 @@ mod tests {
                 },
             ),
             (
-                LogicalRect {
+                Region {
                     x: -2,
                     y: 3,
                     width: 2,
                     height: 3,
                 },
-                LogicalRect {
+                Region {
                     x: -2,
                     y: 3,
                     width: 2,
@@ -114,13 +115,13 @@ mod tests {
                 },
             ),
             (
-                LogicalRect {
+                Region {
                     x: 6,
                     y: 3,
                     width: 2,
                     height: 3,
                 },
-                LogicalRect {
+                Region {
                     x: 6,
                     y: 3,
                     width: 0,
@@ -128,13 +129,13 @@ mod tests {
                 },
             ),
             (
-                LogicalRect {
+                Region {
                     x: -2,
                     y: 10,
                     width: 2,
                     height: 3,
                 },
-                LogicalRect {
+                Region {
                     x: -2,
                     y: 10,
                     width: 0,

@@ -1,15 +1,15 @@
 pub use crate::launch::launch;
 
-pub mod events;
-pub mod input;
-
 pub mod prelude {
     pub use crate::element::{Component, Element};
-    pub use crate::input::{
-        KeyCode, MediaKeyCode, ModifierKeyCode, ModifierKeyDirection, MouseButton,
-        MouseScrollDirection,
-    };
     pub use vtui_macros::component;
+}
+
+pub mod events {
+    use crate::runtime::Event;
+
+    pub struct Tick;
+    impl Event for Tick {}
 }
 
 pub(crate) mod drivers;

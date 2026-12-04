@@ -1,8 +1,8 @@
+use core::{any::Any, time::Duration};
 use std::{
-    any::Any,
     io,
-    sync::mpsc::{Receiver, SendError, Sender, channel},
-    time::{Duration, Instant},
+    sync::mpsc::{Receiver, Sender, channel},
+    time::Instant,
 };
 
 use ratatui::backend::Backend;
@@ -23,8 +23,15 @@ pub struct Runtime<T: Element> {
 
 impl<T: Element> Runtime<T> {
     pub fn new(root: T) -> Self {
-        let (context, bus) = Context::channel();
-        Self { bus, context, root }
+        let (tx, rx) = channel();
+        Self {
+            bus: rx,
+            context: Context {
+                handle: RuntimeHandle { inner: tx },
+                exit_requested: false,
+            },
+            root,
+        }
     }
 
     pub fn render<D>(&mut self, driver: &mut D) -> Result<(), RuntimeError>
@@ -34,13 +41,8 @@ impl<T: Element> Runtime<T> {
     {
         driver.terminal().draw(|frame| {
             let buffer = frame.buffer_mut();
-            let area = buffer.area.into();
-            Ui::Render {
-                context: &mut self.context,
-                buffer,
-                area,
-            }
-            .element(self.root.clone());
+            let region = buffer.area.into();
+            Ui::render(&mut self.context, buffer, region).element(self.root.clone());
         })?;
 
         Ok(())
@@ -48,41 +50,21 @@ impl<T: Element> Runtime<T> {
 
     pub fn update(&mut self) {
         let mut propagate_event = |event: &dyn Event| {
-            Ui::Update {
-                context: &mut self.context,
-                event,
-                listeners: Vec::new(),
-            }
-            .element(self.root.clone());
+            Ui::update(&mut self.context, event).element(self.root.clone());
         };
 
-        let deadline = Instant::now() + Duration::from_millis(16);
+        let budget = Instant::now() + Duration::from_millis(16);
         let event = self.bus.recv().unwrap();
 
         propagate_event(event.as_ref());
 
-        while let Ok(event) = self.bus.recv_timeout(deadline - Instant::now()) {
+        while let Ok(event) = self.bus.recv_timeout(budget - Instant::now()) {
             propagate_event(event.as_ref());
         }
     }
 
     pub fn should_exit(&self) -> bool {
-        self.context.shutdown_requested
-    }
-
-    pub fn handle(&self) -> &RuntimeHandle {
-        &self.context.handle
-    }
-}
-
-#[derive(Clone)]
-pub struct RuntimeHandle {
-    inner: Sender<Box<dyn Event>>,
-}
-
-impl RuntimeHandle {
-    pub fn send(&self, event: Box<dyn Event>) -> Result<(), SendError<Box<dyn Event>>> {
-        self.inner.send(event)
+        self.context.exit_requested
     }
 }
 
@@ -92,18 +74,18 @@ pub enum RuntimeError {
     Io(#[from] io::Error),
 }
 
+#[derive(Clone)]
+pub struct RuntimeHandle {
+    inner: Sender<Box<dyn Event>>,
+}
+
 pub struct Context {
-    pub handle: RuntimeHandle,
-    pub shutdown_requested: bool,
+    handle: RuntimeHandle,
+    exit_requested: bool,
 }
 
 impl Context {
-    pub fn channel() -> (Self, Receiver<Box<dyn Event>>) {
-        let (tx, rx) = channel();
-        let context = Context {
-            handle: RuntimeHandle { inner: tx },
-            shutdown_requested: false,
-        };
-        (context, rx)
+    pub fn request_shutdown(&mut self) {
+        self.exit_requested = true;
     }
 }

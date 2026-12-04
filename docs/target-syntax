@@ -4,7 +4,7 @@ struct AppState {
 }
 
 #[component]
-fn App(c: Component) -> Node {
+fn App(c: Component) {
     c.listen::<Tick>(|ctx| {});
 
     c.render(|canvas| {});

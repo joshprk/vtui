@@ -1,10 +1,10 @@
-use core::{cell::RefCell, ops::Deref};
-use std::{any::Any, ops::DerefMut};
+use core::{any::Any, cell::RefCell};
+use std::ops::Deref;
 
 use ratatui::buffer::Buffer;
 
 use crate::{
-    layout::LogicalRect,
+    layout::Region,
     runtime::{Context, Event},
 };
 
@@ -16,38 +16,61 @@ pub enum Ui<'a> {
     Render {
         context: &'a Context,
         buffer: &'a mut Buffer,
-        area: LogicalRect,
+        region: Region,
+        options: UiOptions,
     },
     Update {
         context: &'a mut Context,
         event: &'a dyn Event,
-        listeners: Vec<Box<dyn FnOnce(&mut Context) + 'a>>,
+        deferred: Vec<Box<dyn FnOnce(&mut Context) + 'a>>,
+        options: UiOptions,
     },
 }
 
 impl<'a> Ui<'a> {
-    pub fn element(&mut self, element: impl Element) {
-        let ui = RefCell::new(self.reborrow());
-        element.run(Component { ui });
+    pub(crate) fn render(context: &'a Context, buffer: &'a mut Buffer, region: Region) -> Self {
+        Self::Render {
+            context,
+            buffer,
+            region,
+            options: UiOptions::default(),
+        }
     }
 
-    pub fn reborrow<'child>(&'child mut self) -> Ui<'child> {
+    pub(crate) fn update(context: &'a mut Context, event: &'a dyn Event) -> Self {
+        Self::Update {
+            context,
+            event,
+            deferred: Vec::new(),
+            options: UiOptions::default(),
+        }
+    }
+
+    pub(crate) fn options_mut(&mut self) -> &mut UiOptions {
         match self {
+            Self::Render { options, .. } => options,
+            Self::Update { options, .. } => options,
+        }
+    }
+
+    pub fn element(&mut self, element: impl Element) {
+        let ui = RefCell::new(match self {
             Self::Render {
                 context,
                 buffer,
-                area,
-            } => Ui::Render {
-                context,
-                buffer,
-                area: *area,
-            },
-            Self::Update { context, event, .. } => Ui::Update {
-                context,
-                event: *event,
-                listeners: Vec::new(),
-            },
-        }
+                region,
+                ..
+            } => Ui::render(context, buffer, *region),
+            Self::Update { context, event, .. } => Ui::update(context, *event),
+        });
+
+        element.run(Component { ui });
+        self.reset();
+    }
+
+    pub fn reset(&mut self) -> &mut Self {
+        *self.options_mut() = UiOptions::default();
+        self
     }
 }
 
@@ -57,16 +80,19 @@ impl Drop for Ui<'_> {
             return;
         }
 
-        if let Self::Update {
-            context, listeners, ..
+        if let Ui::Update {
+            context, deferred, ..
         } = self
         {
-            for listener_fn in std::mem::take(listeners) {
+            for listener_fn in std::mem::take(deferred) {
                 listener_fn(context);
             }
         }
     }
 }
+
+#[derive(Default)]
+pub struct UiOptions {}
 
 pub struct Component<'a> {
     ui: RefCell<Ui<'a>>,
@@ -74,35 +100,38 @@ pub struct Component<'a> {
 
 impl<'a> Component<'a> {
     pub fn compose(self, callback: impl FnOnce(&mut Ui) + 'a) {
-        callback(&mut self.ui.into_inner());
+        callback(&mut *self.ui.borrow_mut());
     }
 
     pub fn render(&self, callback: impl Fn(&mut Canvas) + 'a) {
         if let Ui::Render {
             context,
-            buffer,
-            area,
-        } = self.ui.borrow_mut().deref_mut()
+            ref mut buffer,
+            region,
+            ..
+        } = *self.ui.borrow_mut()
         {
             callback(&mut Canvas {
                 context,
                 buffer,
-                area: *area,
+                region,
             });
         }
     }
 
     pub fn listen<E: Event>(&self, callback: impl FnOnce(&mut EventData<E>) + 'a) {
         if let Ui::Update {
-            event, listeners, ..
-        } = self.ui.borrow_mut().deref_mut()
+            event,
+            ref mut deferred,
+            ..
+        } = *self.ui.borrow_mut()
         {
-            let Some(event) = (*event as &dyn Any).downcast_ref::<E>() else {
+            let Some(event) = (event as &dyn Any).downcast_ref::<E>() else {
                 return;
             };
 
-            listeners.push(Box::new(|context| {
-                callback(&mut EventData { context, event });
+            deferred.push(Box::new(move |context: &mut Context| {
+                callback(&mut EventData { context, event })
             }));
         }
     }
@@ -111,20 +140,16 @@ impl<'a> Component<'a> {
 pub struct Canvas<'a> {
     context: &'a Context,
     buffer: &'a mut Buffer,
-    area: LogicalRect,
+    region: Region,
 }
 
 impl Canvas<'_> {
-    pub fn buffer(&self) -> &Buffer {
-        self.buffer
-    }
-
     pub fn buffer_mut(&mut self) -> &mut Buffer {
         self.buffer
     }
 
-    pub fn area(&self) -> LogicalRect {
-        self.area
+    pub fn region(&self) -> Region {
+        self.region
     }
 }
 
@@ -133,9 +158,9 @@ pub struct EventData<'a, E: Event> {
     event: &'a E,
 }
 
-impl<E: Event> EventData<'_, E> {
+impl<'a, E: Event> EventData<'a, E> {
     pub fn request_shutdown(&mut self) {
-        self.context.shutdown_requested = true;
+        self.context.request_shutdown();
     }
 }
 

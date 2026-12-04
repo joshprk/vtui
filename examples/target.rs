@@ -1,20 +1,12 @@
-use vtui::{events::MouseDown, prelude::*};
+use vtui::{events::Tick, prelude::*};
 
 #[component]
 fn App(c: Component) {
-    c.compose(|ui| {
-        let label = String::from("Click me");
-        ui.element(Button { label });
-    });
-}
+    c.render(|canvas| {});
 
-#[component]
-fn Button(c: Component, label: String) {
-    c.listen::<MouseDown>(|evt| {
-        evt.request_shutdown();
-    });
+    c.listen::<Tick>(|event| {});
 
-    c.compose(|_| {})
+    c.compose(|ui| {});
 }
 
 fn main() {
