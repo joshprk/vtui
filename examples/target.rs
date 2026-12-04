@@ -1,11 +1,8 @@
-use vtui::{events::Tick, prelude::*};
+use vtui::prelude::*;
 
 #[component]
 fn App(c: Component) {
     c.render(|canvas| {});
-
-    c.listen::<Tick>(|event| {});
-
     c.compose(|ui| {});
 }
 

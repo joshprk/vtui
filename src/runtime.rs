@@ -10,7 +10,8 @@ use thiserror::Error;
 
 use crate::{
     drivers::Driver,
-    element::{Element, Ui},
+    element::{Element, Pass, Ui},
+    id::ComponentIds,
 };
 
 pub trait Event: Any + Send {}
@@ -28,6 +29,7 @@ impl<T: Element> Runtime<T> {
             bus: rx,
             context: Context {
                 handle: RuntimeHandle { inner: tx },
+                ids: ComponentIds::default(),
                 exit_requested: false,
             },
             root,
@@ -42,7 +44,8 @@ impl<T: Element> Runtime<T> {
         driver.terminal().draw(|frame| {
             let buffer = frame.buffer_mut();
             let region = buffer.area.into();
-            Ui::render(&mut self.context, buffer, region).element(self.root.clone());
+            let pass = Pass::Render { buffer, region };
+            Ui::root(&mut self.context, pass).run(self.root.clone());
         })?;
 
         Ok(())
@@ -50,7 +53,11 @@ impl<T: Element> Runtime<T> {
 
     pub fn update(&mut self) {
         let mut propagate_event = |event: &dyn Event| {
-            Ui::update(&mut self.context, event).element(self.root.clone());
+            let pass = Pass::Update {
+                event,
+                deferred: Default::default(),
+            };
+            Ui::root(&mut self.context, pass).run(self.root.clone());
         };
 
         let budget = Instant::now() + Duration::from_millis(16);
@@ -81,6 +88,7 @@ pub struct RuntimeHandle {
 
 pub struct Context {
     handle: RuntimeHandle,
+    pub(crate) ids: ComponentIds,
     exit_requested: bool,
 }
 
