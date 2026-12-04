@@ -1,7 +1,7 @@
 use core::{any::Any, time::Duration};
 use std::{
     io,
-    sync::mpsc::{Receiver, Sender, channel},
+    sync::mpsc::{Receiver, SendError, Sender, channel},
     time::Instant,
 };
 
@@ -73,6 +73,10 @@ impl<T: Element> Runtime<T> {
     pub fn should_exit(&self) -> bool {
         self.context.exit_requested
     }
+
+    pub fn handle(&self) -> &RuntimeHandle {
+        &self.context.handle
+    }
 }
 
 #[derive(Debug, Error)]
@@ -84,6 +88,12 @@ pub enum RuntimeError {
 #[derive(Clone)]
 pub struct RuntimeHandle {
     inner: Sender<Box<dyn Event>>,
+}
+
+impl RuntimeHandle {
+    pub fn send(&self, event: Box<dyn Event>) -> Result<(), SendError<Box<dyn Event>>> {
+        self.inner.send(event)
+    }
 }
 
 pub struct Context {
