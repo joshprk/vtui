@@ -1,106 +1,112 @@
 use core::{any::Any, time::Duration};
 use std::{
-    io,
-    sync::mpsc::{Receiver, SendError, Sender, channel},
+    sync::mpsc::{Receiver, SendError, SyncSender, sync_channel},
     time::Instant,
 };
 
 use ratatui::backend::Backend;
-use thiserror::Error;
 
 use crate::{
     drivers::Driver,
     element::{Element, Pass, Ui},
 };
 
+const MAX_BUS_BOUND: usize = 1024;
+const UPDATE_BUDGET_MS: u64 = 16;
+
+type Message = Box<dyn Event>;
+
 pub trait Event: Any + Send {}
 
 pub struct Runtime<T: Element> {
-    bus: Receiver<Box<dyn Event>>,
+    bus: Receiver<Message>,
     context: Context,
     root: T,
 }
 
 impl<T: Element> Runtime<T> {
     pub fn new(root: T) -> Self {
-        let (tx, rx) = channel();
+        let (tx, rx) = sync_channel(MAX_BUS_BOUND);
+        let handle = RuntimeHandle(tx);
+
         Self {
             bus: rx,
-            context: Context {
-                handle: RuntimeHandle { inner: tx },
-                exit_requested: false,
-            },
+            context: Context::from(handle),
             root,
         }
     }
 
-    pub fn render<D>(&mut self, driver: &mut D) -> Result<(), RuntimeError>
-    where
-        D: Driver,
-        RuntimeError: From<<<D as Driver>::Backend as Backend>::Error>,
-    {
+    pub fn handle(&self) -> &RuntimeHandle {
+        &self.context.handle
+    }
+
+    pub fn render<D: Driver>(
+        &mut self,
+        driver: &mut D,
+    ) -> Result<(), <D::Backend as Backend>::Error> {
         driver.terminal().draw(|frame| {
             let buffer = frame.buffer_mut();
             let region = buffer.area.into();
-            let pass = Pass::Render { buffer, region };
-            Ui::root(&mut self.context, pass).run(self.root.clone());
+            let mut ui = Ui::new(&mut self.context, Pass::Render { buffer, region });
+            ui.element(self.root.clone());
         })?;
 
         Ok(())
     }
 
     pub fn update(&mut self) {
-        let mut propagate_event = |event: &dyn Event| {
-            let pass = Pass::Update {
-                event,
-                deferred: Vec::new(),
-            };
-            Ui::root(&mut self.context, pass).run(self.root.clone());
-        };
-
-        let deadline = Instant::now() + Duration::from_millis(16);
+        let deadline = Instant::now() + Duration::from_millis(UPDATE_BUDGET_MS);
         let event = self.bus.recv().unwrap();
 
-        propagate_event(event.as_ref());
+        self.event(event.as_ref());
 
-        let remaining = deadline.saturating_duration_since(Instant::now());
+        let budget = deadline.saturating_duration_since(Instant::now());
 
-        while !remaining.is_zero()
-            && let Ok(event) = self.bus.recv_timeout(remaining)
-        {
-            propagate_event(event.as_ref())
+        if !budget.is_zero() {
+            while let Ok(event) = self.bus.recv_timeout(budget) {
+                self.event(event.as_ref());
+            }
         }
+
+    }
+
+    pub fn event(&mut self, event: &dyn Event) {
+        let mut ui = Ui::new(
+            &mut self.context,
+            Pass::Update {
+                event,
+                deferred: None,
+            },
+        );
+        ui.element(self.root.clone());
     }
 
     pub fn should_exit(&self) -> bool {
         self.context.exit_requested
     }
-
-    pub fn handle(&self) -> &RuntimeHandle {
-        &self.context.handle
-    }
-}
-
-#[derive(Debug, Error)]
-pub enum RuntimeError {
-    #[error(transparent)]
-    Io(#[from] io::Error),
 }
 
 #[derive(Clone)]
-pub struct RuntimeHandle {
-    inner: Sender<Box<dyn Event>>,
-}
+pub struct RuntimeHandle(SyncSender<Message>);
 
 impl RuntimeHandle {
-    pub fn send(&self, event: Box<dyn Event>) -> Result<(), SendError<Box<dyn Event>>> {
-        self.inner.send(event)
+    pub fn send(&self, event: Message) -> Result<(), SendError<Message>> {
+        self.0.send(event)
     }
 }
 
 pub struct Context {
     handle: RuntimeHandle,
     exit_requested: bool,
+}
+
+impl From<RuntimeHandle> for Context {
+    fn from(handle: RuntimeHandle) -> Self {
+        Self {
+            handle,
+            exit_requested: false,
+        }
+    }
 }
 
 impl Context {

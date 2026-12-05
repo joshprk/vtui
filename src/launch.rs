@@ -1,15 +1,17 @@
 use std::io;
 
+use thiserror::Error;
+
 use crate::{
     drivers::{CrosstermDriver, Driver},
     element::Element,
-    runtime::{Runtime, RuntimeError},
+    runtime::Runtime,
 };
 
 struct LaunchBuilder;
 
 impl LaunchBuilder {
-    fn launch(self, root: impl Element) -> Result<(), RuntimeError> {
+    fn launch(self, root: impl Element) -> Result<(), LaunchError> {
         let mut runtime = Runtime::new(root);
         let mut driver = CrosstermDriver::new(io::stdout())?;
         let handle = runtime.handle();
@@ -29,6 +31,12 @@ impl LaunchBuilder {
         driver.teardown()?;
         Ok(())
     }
+}
+
+#[derive(Debug, Error)]
+pub enum LaunchError {
+    #[error(transparent)]
+    Io(#[from] io::Error),
 }
 
 pub fn launch(root: impl Element) {
