@@ -4,7 +4,9 @@ use vtui::{events::KeyPress, prelude::*};
 #[component]
 fn App(c: Component) {
     c.render(|canvas| {
-        canvas.buffer_mut().set_string(0, 0, "Hello world", Style::default());
+        canvas
+            .buffer_mut()
+            .set_string(0, 0, "Hello world", Style::default());
     });
 
     c.listen::<KeyPress>(|event| {

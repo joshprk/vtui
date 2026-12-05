@@ -11,7 +11,6 @@ use thiserror::Error;
 use crate::{
     drivers::Driver,
     element::{Element, Pass, Ui},
-    id::ComponentIds,
 };
 
 pub trait Event: Any + Send {}
@@ -29,7 +28,6 @@ impl<T: Element> Runtime<T> {
             bus: rx,
             context: Context {
                 handle: RuntimeHandle { inner: tx },
-                ids: ComponentIds::default(),
                 exit_requested: false,
             },
             root,
@@ -52,28 +50,25 @@ impl<T: Element> Runtime<T> {
     }
 
     pub fn update(&mut self) {
-        let deadline = Instant::now() + Duration::from_millis(16);
-        let mut event = self.bus.recv().unwrap();
-
-        loop {
+        let mut propagate_event = |event: &dyn Event| {
             let pass = Pass::Update {
-                event: event.as_ref(),
-                deferred: Default::default(),
+                event,
+                deferred: Vec::new(),
             };
-
             Ui::root(&mut self.context, pass).run(self.root.clone());
+        };
 
-            let remaining = deadline.saturating_duration_since(Instant::now());
+        let deadline = Instant::now() + Duration::from_millis(16);
+        let event = self.bus.recv().unwrap();
 
-            if remaining.is_zero() || self.should_exit() {
-                break;
-            }
+        propagate_event(event.as_ref());
 
-            let Ok(next) = self.bus.recv_timeout(remaining) else {
-                break;
-            };
+        let remaining = deadline.saturating_duration_since(Instant::now());
 
-            event = next;
+        while !remaining.is_zero()
+            && let Ok(event) = self.bus.recv_timeout(remaining)
+        {
+            propagate_event(event.as_ref())
         }
     }
 
@@ -105,7 +100,6 @@ impl RuntimeHandle {
 
 pub struct Context {
     handle: RuntimeHandle,
-    pub(crate) ids: ComponentIds,
     exit_requested: bool,
 }
 

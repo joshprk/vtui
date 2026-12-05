@@ -1,10 +1,8 @@
-use core::{any::Any, cell::RefCell};
-use std::{hash::Hash, ops::Deref};
+use core::{any::Any, cell::RefCell, ops::Deref};
 
 use ratatui::buffer::Buffer;
 
 use crate::{
-    id::{ComponentId, Key},
     layout::Region,
     runtime::{Context, Event},
 };
@@ -54,38 +52,26 @@ impl Drop for Ui<'_> {
 }
 
 #[derive(Default)]
-struct UiOptions {
-    key: Option<Key>,
-}
+struct UiOptions {}
 
 pub struct Ui<'a> {
     context: &'a mut Context,
-    id: ComponentId,
     pass: Pass<'a>,
     options: UiOptions,
 }
 
 impl<'a> Ui<'a> {
     pub(crate) fn root(context: &'a mut Context, pass: Pass<'a>) -> Self {
-        let id = context.ids.begin_pass();
         Self {
             context,
-            id,
             pass,
             options: UiOptions::default(),
         }
     }
 
     pub(crate) fn run(self, element: impl Element) {
-        element.run(Component {
-            ui: RefCell::new(self),
-        });
-    }
-
-    /// Add a key to the next child's identity without replacing its position.
-    pub fn key(&mut self, key: impl Eq + Hash) -> &mut Self {
-        self.options.key = Some(Key::new(key));
-        self
+        let ui = RefCell::new(self);
+        element.run(Component { ui });
     }
 
     pub fn reset(&mut self) -> &mut Self {
@@ -96,10 +82,8 @@ impl<'a> Ui<'a> {
     #[track_caller]
     pub fn element<E: Element>(&mut self, element: E) {
         let options = std::mem::take(&mut self.options);
-        let id = self.context.ids.child::<E>(self.id, options.key);
         Ui {
             context: self.context,
-            id,
             pass: self.pass.child(),
             options: UiOptions::default(),
         }
@@ -112,10 +96,6 @@ pub struct Component<'a> {
 }
 
 impl<'a> Component<'a> {
-    pub fn id(&self) -> ComponentId {
-        self.ui.borrow().id
-    }
-
     pub fn compose(mut self, callback: impl FnOnce(&mut Ui) + 'a) {
         callback(self.ui.get_mut());
     }
@@ -132,7 +112,8 @@ impl<'a> Component<'a> {
     }
 
     pub fn listen<E: Event>(&self, callback: impl FnOnce(&mut EventData<E>) + 'a) {
-        if let Pass::Update { event, deferred } = &mut self.ui.borrow_mut().pass {
+        let ui = &mut *self.ui.borrow_mut();
+        if let Pass::Update { event, deferred } = &mut ui.pass {
             let Some(event) = (*event as &dyn Any).downcast_ref::<E>() else {
                 return;
             };
