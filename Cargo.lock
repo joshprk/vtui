@@ -767,6 +767,7 @@ name = "vtui"
 version = "0.7.0"
 dependencies = [
  "crossterm",
+ "foldhash",
  "ratatui",
  "thiserror",
  "vtui-macros",

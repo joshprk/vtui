@@ -1,18 +1,17 @@
 use std::{
     any::type_name,
-    collections::HashMap,
-    hash::{DefaultHasher, Hash, Hasher},
+    hash::{BuildHasher, Hash},
     panic::Location,
 };
+
+use foldhash::{HashMap, quality::FixedState};
 
 /// Identifies an instance across passes, independently of its props.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ComponentId(u64);
 
 fn hash(value: impl Hash) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    value.hash(&mut hasher);
-    hasher.finish()
+    FixedState::default().hash_one(value)
 }
 
 #[derive(Hash)]
