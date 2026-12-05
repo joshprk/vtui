@@ -12,6 +12,10 @@ license = "MIT"
 keywords = ["terminal", "tui"]
 categories = ["command-line-interface"]
 
+[[bench]]
+name = "million_components"
+harness = false
+
 [features]
 default = ["crossterm"]
 crossterm = ["dep:crossterm", "ratatui/crossterm"]
