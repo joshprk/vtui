@@ -103,6 +103,22 @@ impl<'a> Ui<'a> {
     }
 }
 
+impl Drop for Ui<'_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            return;
+        }
+
+        if let Pass::Update { ref mut deferred, .. } = self.pass {
+            let Some(callback) = core::mem::take(deferred) else {
+                return;
+            };
+
+            callback.call(self.context);
+        }
+    }
+}
+
 pub enum Pass<'a> {
     Render {
         buffer: &'a mut Buffer,
