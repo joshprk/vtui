@@ -47,7 +47,7 @@ impl<T: Element> Runtime<T> {
         driver.terminal().draw(|frame| {
             let buffer = frame.buffer_mut();
             let region = buffer.area.into();
-            let mut ui = Ui::new(&mut self.context, Pass::Render { buffer, region });
+            let mut ui = Ui::root(&mut self.context, Pass::Render { buffer, region });
             ui.element(self.root.clone());
         })?;
 
@@ -71,7 +71,7 @@ impl<T: Element> Runtime<T> {
     }
 
     pub fn event(&mut self, event: &dyn Event) {
-        let mut ui = Ui::new(
+        let mut ui = Ui::root(
             &mut self.context,
             Pass::Update {
                 event,

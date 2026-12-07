@@ -1,12 +1,10 @@
-use core::{any::Any, cell::RefCell};
-use std::ops::Deref;
+use core::{any::Any, cell::RefCell, ops::Deref};
 
 use ratatui::buffer::Buffer;
 use tiny_fn::tiny_fn;
 
 use crate::{
-    layout::Region,
-    runtime::{Context, Event},
+    identity::Identity, layout::Region, runtime::{Context, Event},
 };
 
 tiny_fn! {
@@ -22,6 +20,10 @@ pub struct Component<'a> {
 }
 
 impl<'a> Component<'a> {
+    pub fn id(&self) -> Identity {
+        self.ui.borrow_mut().id
+    }
+
     pub fn compose(self, callback: impl FnOnce(&mut Ui) + 'a) {
         callback(&mut self.ui.into_inner());
     }
@@ -87,18 +89,26 @@ impl<E: Event> Deref for EventData<'_, E> {
 pub struct Ui<'a> {
     context: &'a mut Context,
     pass: Pass<'a>,
+    id: Identity,
 }
 
 impl<'a> Ui<'a> {
-    pub(crate) fn new(context: &'a mut Context, pass: Pass<'a>) -> Self {
-        Self { context, pass }
+    pub(crate) fn root(context: &'a mut Context, pass: Pass<'a>) -> Self {
+        Self {
+            context,
+            pass,
+            id: Identity::root(),
+        }
     }
 
     #[track_caller]
-    pub fn element(&mut self, element: impl Element) {
-        let ui = Ui::new(self.context, self.pass.child());
+    pub fn element<T: Element>(&mut self, element: T) {
         element.run(Component {
-            ui: RefCell::new(ui),
+            ui: RefCell::new(Ui {
+                context: self.context,
+                pass: self.pass.child(),
+                id: Identity::element::<T>(self.id),
+            }),
         });
     }
 }
@@ -109,7 +119,7 @@ impl Drop for Ui<'_> {
             return;
         }
 
-        if let Pass::Update { ref mut deferred, .. } = self.pass {
+        if let Pass::Update { deferred, .. } = &mut self.pass {
             let Some(callback) = core::mem::take(deferred) else {
                 return;
             };
