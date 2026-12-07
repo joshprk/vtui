@@ -1,4 +1,7 @@
-use core::{hash::{Hash, Hasher}, panic::Location};
+use core::{
+    hash::{Hash, Hasher},
+    panic::Location,
+};
 
 use rustc_hash::FxHasher;
 

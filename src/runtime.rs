@@ -47,8 +47,8 @@ impl<T: Element> Runtime<T> {
         driver.terminal().draw(|frame| {
             let buffer = frame.buffer_mut();
             let region = buffer.area.into();
-            let mut ui = Ui::root(&mut self.context, Pass::Render { buffer, region });
-            ui.element(self.root.clone());
+            let ui = Ui::root(&mut self.context, Pass::Render { buffer, region });
+            ui.run(self.root.clone());
         })?;
 
         Ok(())
@@ -67,18 +67,17 @@ impl<T: Element> Runtime<T> {
                 self.event(event.as_ref());
             }
         }
-
     }
 
     pub fn event(&mut self, event: &dyn Event) {
-        let mut ui = Ui::root(
+        let ui = Ui::root(
             &mut self.context,
             Pass::Update {
                 event,
                 deferred: None,
             },
         );
-        ui.element(self.root.clone());
+        ui.run(self.root.clone());
     }
 
     pub fn should_exit(&self) -> bool {

@@ -1,10 +1,18 @@
-use core::{any::Any, cell::RefCell, ops::Deref};
+use core::{
+    any::Any,
+    cell::RefCell,
+    hash::{Hash, Hasher},
+    ops::Deref,
+};
 
 use ratatui::buffer::Buffer;
+use rustc_hash::FxHasher;
 use tiny_fn::tiny_fn;
 
 use crate::{
-    identity::Identity, layout::Region, runtime::{Context, Event},
+    identity::Identity,
+    layout::Region,
+    runtime::{Context, Event},
 };
 
 tiny_fn! {
@@ -90,6 +98,7 @@ pub struct Ui<'a> {
     context: &'a mut Context,
     pass: Pass<'a>,
     id: Identity,
+    options: UiOptions,
 }
 
 impl<'a> Ui<'a> {
@@ -98,18 +107,47 @@ impl<'a> Ui<'a> {
             context,
             pass,
             id: Identity::root(),
+            options: UiOptions::default(),
         }
+    }
+
+    pub(crate) fn run(self, element: impl Element) {
+        element.run(Component {
+            ui: RefCell::new(self),
+        });
     }
 
     #[track_caller]
     pub fn element<T: Element>(&mut self, element: T) {
-        element.run(Component {
-            ui: RefCell::new(Ui {
-                context: self.context,
-                pass: self.pass.child(),
-                id: Identity::element::<T>(self.id),
-            }),
-        });
+        Ui {
+            context: self.context,
+            pass: self.pass.child(&self.options),
+            id: match self.options.key {
+                Some(key) => Identity::keyed::<T>(key, self.id),
+                None => Identity::element::<T>(self.id),
+            },
+            options: UiOptions::default(),
+        }
+        .run(element);
+
+        self.reset();
+    }
+
+    pub fn reset(&mut self) -> &mut Self {
+        self.options = UiOptions::default();
+        self
+    }
+
+    pub fn key(&mut self, key: impl Hash) -> &mut Self {
+        let mut hasher = FxHasher::default();
+        key.hash(&mut hasher);
+        self.options.key = Some(hasher.finish());
+        self
+    }
+
+    pub fn absolute(&mut self, region: Region) -> &mut Self {
+        self.options.region = Some(region);
+        self
     }
 }
 
@@ -129,6 +167,12 @@ impl Drop for Ui<'_> {
     }
 }
 
+#[derive(Default)]
+struct UiOptions {
+    key: Option<u64>,
+    region: Option<Region>,
+}
+
 pub enum Pass<'a> {
     Render {
         buffer: &'a mut Buffer,
@@ -141,11 +185,14 @@ pub enum Pass<'a> {
 }
 
 impl Pass<'_> {
-    pub fn child(&mut self) -> Pass<'_> {
+    fn child(&mut self, options: &UiOptions) -> Pass<'_> {
         match self {
             Self::Render { buffer, region } => Pass::Render {
                 buffer,
-                region: *region,
+                region: match options.region {
+                    Some(region) => region,
+                    None => *region,
+                },
             },
             Self::Update { event, .. } => Pass::Update {
                 event: *event,

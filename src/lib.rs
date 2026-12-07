@@ -1,6 +1,7 @@
 pub use crate::launch::launch;
 
 pub mod events;
+pub mod identity;
 pub mod input;
 
 pub mod prelude {
@@ -14,7 +15,6 @@ pub mod prelude {
 
 mod drivers;
 mod element;
-mod identity;
 mod launch;
 mod layout;
 mod runtime;
