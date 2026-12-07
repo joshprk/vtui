@@ -23,8 +23,8 @@ impl From<Rect> for Region {
 impl Region {
     /// Returns the intersection rectangle of this rectangle and another.
     pub fn intersection(self, other: Self) -> Self {
-        let x1 = self.x.max(other.x);
-        let y1 = self.y.max(other.y);
+        let x1 = self.left().max(other.left());
+        let y1 = self.top().max(other.top());
         let x2 = self.right().min(other.right());
         let y2 = self.bottom().min(other.bottom());
 
@@ -47,13 +47,23 @@ impl Region {
 
     /// Determines if this rectangle intersects another.
     pub fn intersects(self, other: Self) -> bool {
-        self.x.max(other.x) < self.right().min(other.right())
-            && self.y.max(other.y) < self.bottom().min(other.bottom())
+        self.left().max(other.left()) < self.right().min(other.right())
+            && self.top().max(other.top()) < self.bottom().min(other.bottom())
+    }
+
+    /// The x-value of the rectangle's left edge.
+    pub const fn left(self) -> i32 {
+        self.x
     }
 
     /// The x-value of the rectangle's right edge.
     pub const fn right(self) -> i32 {
         self.x.saturating_add(self.width)
+    }
+
+    /// The y-value of the rectangle's top edge.
+    pub const fn top(self) -> i32 {
+        self.y
     }
 
     /// The y-value of the rectangle's bottom edge.
