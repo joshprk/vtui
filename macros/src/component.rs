@@ -1,5 +1,8 @@
 use quote::quote;
-use syn::parse::{Parse, ParseStream};
+use syn::{
+    parse::{Parse, ParseStream},
+    visit_mut::VisitMut,
+};
 
 pub(crate) struct ComponentFn {
     func: syn::ItemFn,
@@ -38,13 +41,22 @@ impl Parse for ComponentFn {
 
 impl ComponentFn {
     pub fn expand(self) -> proc_macro2::TokenStream {
-        let func = self.func;
+        let mut func = self.func;
+        let mut generics = func.sig.generics.clone();
+        let mut anonymous = AnonymousGenerics {
+            generics: &mut generics,
+        };
+        for arg in func.sig.inputs.iter_mut().skip(1) {
+            anonymous.visit_fn_arg_mut(arg);
+        }
         let name = &func.sig.ident;
         let vis = &func.vis;
         let attrs = &func.attrs;
-        let generics = &func.sig.generics;
         let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
-        let context = func.sig.inputs.first().unwrap();
+        let syn::FnArg::Typed(context) = func.sig.inputs.first().unwrap() else {
+            unreachable!()
+        };
+        let context = &context.pat;
         let props: Vec<_> = func
             .sig
             .inputs
@@ -79,11 +91,36 @@ impl ComponentFn {
             #definition
 
             impl #impl_generics ::vtui::prelude::Element for #name #ty_generics #where_clause {
-                fn run(self, #context) #output {
+                fn run<'__vtui>(self, #context: ::vtui::prelude::Component<'__vtui>) #output
+                where
+                    Self: '__vtui,
+                {
                     let Self { #(#bindings),* } = self;
                     #(#body)*
                 }
             }
         }
+    }
+}
+
+/// Turns each `impl Trait` in a prop type into a generic parameter on the
+/// element struct, since a struct field cannot have an `impl Trait` type.
+struct AnonymousGenerics<'a> {
+    generics: &'a mut syn::Generics,
+}
+
+impl VisitMut for AnonymousGenerics<'_> {
+    fn visit_type_mut(&mut self, ty: &mut syn::Type) {
+        syn::visit_mut::visit_type_mut(self, ty);
+
+        let syn::Type::ImplTrait(impl_trait) = ty else {
+            return;
+        };
+        let ident = quote::format_ident!("__Impl{}", self.generics.params.len());
+        let bounds = &impl_trait.bounds;
+        self.generics
+            .params
+            .push(syn::parse_quote! { #ident: #bounds });
+        *ty = syn::parse_quote! { #ident };
     }
 }

@@ -19,8 +19,10 @@ tiny_fn! {
     pub struct Listener = FnOnce(context: &mut Context);
 }
 
-pub trait Element: Clone {
-    fn run(self, c: Component);
+pub trait Element {
+    fn run<'a>(self, c: Component<'a>)
+    where
+        Self: 'a;
 }
 
 pub struct Component<'a> {
@@ -111,14 +113,14 @@ impl<'a> Ui<'a> {
         }
     }
 
-    pub(crate) fn run(self, element: impl Element) {
+    pub(crate) fn run(self, element: impl Element + 'a) {
         element.run(Component {
             ui: RefCell::new(self),
         });
     }
 
     #[track_caller]
-    pub fn element<T: Element>(&mut self, element: T) {
+    pub fn element<'s, T: Element + 's>(&'s mut self, element: T) {
         Ui {
             context: self.context,
             pass: self.pass.child(&self.options),

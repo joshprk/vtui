@@ -20,13 +20,13 @@ type Message = Box<dyn Event>;
 
 pub trait Event: Any + Send {}
 
-pub struct Runtime<T: Element> {
+pub struct Runtime<T: Element + Clone> {
     bus: Receiver<Message>,
     context: Context,
     root: T,
 }
 
-impl<T: Element> Runtime<T> {
+impl<T: Element + Clone> Runtime<T> {
     pub fn new(root: T) -> Self {
         let (tx, rx) = sync_channel(MAX_BUS_BOUND);
         let handle = RuntimeHandle(tx);
