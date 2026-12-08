@@ -1,7 +1,8 @@
 use core::{
-    hash::{Hash, Hasher},
+    hash::{BuildHasherDefault, Hash, Hasher},
     panic::Location,
 };
+use std::collections::HashMap;
 
 use rustc_hash::FxHasher;
 
@@ -39,5 +40,24 @@ impl Identity {
         parent.hash(&mut hasher);
 
         Self(hasher.finish())
+    }
+}
+
+pub(crate) type IdentityMap<V> = HashMap<Identity, V, BuildHasherDefault<IdentityHasher>>;
+
+#[derive(Default)]
+pub(crate) struct IdentityHasher(u64);
+
+impl Hasher for IdentityHasher {
+    fn write_u64(&mut self, value: u64) {
+        self.0 = value;
+    }
+
+    fn write(&mut self, _: &[u8]) {
+        panic!("IdentityHasher only accepts a u64");
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
     }
 }

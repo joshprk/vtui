@@ -9,6 +9,8 @@ use ratatui::backend::Backend;
 use crate::{
     drivers::Driver,
     element::{Element, Pass, Ui},
+    identity::IdentityMap,
+    layout::Region,
 };
 
 const MAX_BUS_BOUND: usize = 1024;
@@ -97,6 +99,7 @@ impl RuntimeHandle {
 pub struct Context {
     handle: RuntimeHandle,
     exit_requested: bool,
+    records: IdentityMap<Record>,
 }
 
 impl From<RuntimeHandle> for Context {
@@ -104,6 +107,7 @@ impl From<RuntimeHandle> for Context {
         Self {
             handle,
             exit_requested: false,
+            records: IdentityMap::default(),
         }
     }
 }
@@ -113,3 +117,5 @@ impl Context {
         self.exit_requested = true;
     }
 }
+
+pub struct Record;
