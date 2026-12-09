@@ -1,4 +1,6 @@
 pub use crate::launch::launch;
+pub use crate::layout::Region;
+pub use crate::state::State;
 
 pub mod events;
 pub mod identity;
@@ -11,7 +13,6 @@ pub mod prelude {
         KeyCode, MediaKeyCode, ModifierKeyCode, ModifierKeyDirection, MouseButton,
         MouseScrollDirection,
     };
-    pub use crate::state::State;
     pub use vtui_macros::component;
 }
 

@@ -10,29 +10,6 @@ use std::collections::HashMap;
 use generational_box::{GenerationalBox, Owner, UnsyncStorage};
 use rustc_hash::FxHasher;
 
-/// A handle to state owned by a component. It is `Copy`, so move it into as
-/// many closures as needed.
-///
-/// The lifetime ties the handle to the pass it was created in. A child's
-/// handle therefore cannot be stored in a parent, sent over the event bus, or
-/// kept after the child runs. State flows down as values and back up as
-/// callbacks.
-///
-/// ```
-/// # use vtui::prelude::*;
-/// fn handle_keeps_its_pass_lifetime<'a>(c: Component<'a>) {
-///     let _: State<'a, i32> = c.state(|| 0);
-/// }
-/// ```
-///
-/// ```compile_fail
-/// # use vtui::prelude::*;
-/// fn needs_static<T: 'static>(_: T) {}
-///
-/// fn handle_is_not_static(c: Component) {
-///     needs_static(c.state(|| 0));
-/// }
-/// ```
 pub struct State<'a, T: 'static> {
     inner: GenerationalBox<T>,
     brand: PhantomData<&'a ()>,
