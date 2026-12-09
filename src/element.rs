@@ -114,6 +114,8 @@ impl<'a> Ui<'a> {
     }
 
     pub(crate) fn run(self, element: impl Element + 'a) {
+        self.context.touch(self.id);
+
         element.run(Component {
             ui: RefCell::new(self),
         });

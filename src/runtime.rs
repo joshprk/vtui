@@ -9,8 +9,7 @@ use ratatui::backend::Backend;
 use crate::{
     drivers::Driver,
     element::{Element, Pass, Ui},
-    identity::IdentityMap,
-    layout::Region,
+    identity::{Identity, IdentityMap},
 };
 
 const MAX_BUS_BOUND: usize = 1024;
@@ -72,14 +71,18 @@ impl<T: Element + Clone> Runtime<T> {
     }
 
     pub fn event(&mut self, event: &dyn Event) {
-        let ui = Ui::root(
+        self.context.increment_epoch();
+
+        Ui::root(
             &mut self.context,
             Pass::Update {
                 event,
                 deferred: None,
             },
-        );
-        ui.run(self.root.clone());
+        )
+        .run(self.root.clone());
+
+        self.context.sweep();
     }
 
     pub fn should_exit(&self) -> bool {
@@ -100,6 +103,7 @@ pub struct Context {
     handle: RuntimeHandle,
     exit_requested: bool,
     records: IdentityMap<Record>,
+    epoch: u64,
 }
 
 impl From<RuntimeHandle> for Context {
@@ -108,6 +112,7 @@ impl From<RuntimeHandle> for Context {
             handle,
             exit_requested: false,
             records: IdentityMap::default(),
+            epoch: 0,
         }
     }
 }
@@ -116,6 +121,30 @@ impl Context {
     pub fn request_shutdown(&mut self) {
         self.exit_requested = true;
     }
+
+    /// Starts a new epoch. Only updates start one, so a render pass stamps the
+    /// previous epoch and can never keep a record alive through the next sweep.
+    pub(crate) fn increment_epoch(&mut self) {
+        self.epoch += 1;
+    }
+
+    /// Marks the component as having run this epoch.
+    pub(crate) fn touch(&mut self, id: Identity) {
+        if let Some(record) = self.records.get_mut(&id) {
+            record.epoch = self.epoch;
+        }
+    }
+
+    /// Drops the record of every component that did not run this epoch.
+    pub(crate) fn sweep(&mut self) {
+        let epoch = self.epoch;
+        self.records.retain(|_, record| record.epoch == epoch);
+    }
 }
 
-pub struct Record;
+/// Everything the runtime retains for one component between passes.
+pub struct Record {
+    /// The epoch this component last ran in. A new record must start at the
+    /// context's current epoch, or the next sweep drops it.
+    epoch: u64,
+}
