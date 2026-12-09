@@ -45,6 +45,15 @@ impl Region {
         }
     }
 
+    /// Returns this region moved by `dx` and `dy`.
+    pub const fn offset(self, dx: i32, dy: i32) -> Self {
+        Self {
+            x: self.x.saturating_add(dx),
+            y: self.y.saturating_add(dy),
+            ..self
+        }
+    }
+
     /// Determines if this rectangle intersects another.
     pub fn intersects(self, other: Self) -> bool {
         self.left().max(other.left()) < self.right().min(other.right())

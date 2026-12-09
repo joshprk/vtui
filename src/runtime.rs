@@ -10,6 +10,7 @@ use crate::{
     drivers::Driver,
     element::{Element, Pass, Ui},
     identity::{Identity, IdentityMap},
+    layout::Region,
     state::{State, StateIdentity, StateOwner},
 };
 
@@ -158,6 +159,13 @@ impl Context {
         record.epoch = epoch;
     }
 
+    /// Records the region component `id` was given in its last render pass.
+    pub(crate) fn set_last_region(&mut self, id: Identity, region: Region) {
+        if let Some(record) = self.records.get_mut(&id) {
+            record.last_region = Some(region);
+        }
+    }
+
     /// Drops the record of every component that did not run this epoch.
     pub(crate) fn sweep(&mut self) {
         let epoch = self.epoch;
@@ -170,6 +178,8 @@ pub struct Record {
     /// The epoch this component last ran in.
     epoch: u64,
     state: StateOwner,
+    /// The region this component had in its last render pass.
+    last_region: Option<Region>,
 }
 
 impl Record {
@@ -179,6 +189,7 @@ impl Record {
         Self {
             epoch,
             state: StateOwner::default(),
+            last_region: None,
         }
     }
 }

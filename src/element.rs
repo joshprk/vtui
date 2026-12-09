@@ -6,7 +6,7 @@ use core::{
     panic::Location,
 };
 
-use ratatui::buffer::Buffer;
+use ratatui::{buffer::Buffer, layout::Rect, widgets::Widget};
 use rustc_hash::FxHasher;
 use tiny_fn::tiny_fn;
 
@@ -92,6 +92,9 @@ impl Canvas<'_> {
     pub fn region(&self) -> Region {
         self.region
     }
+
+    /// Renders a [ratatui] widget into a region in virtual space.
+    pub fn widget(&mut self, region: Region, widget: impl Widget) {}
 }
 
 pub struct EventData<'a, E: Event> {
@@ -133,6 +136,10 @@ impl<'a> Ui<'a> {
     pub(crate) fn run(self, element: impl Element + 'a) {
         self.context.materialize(self.id);
 
+        if let Pass::Render { region, .. } = &self.pass {
+            self.context.set_last_region(self.id, *region);
+        }
+
         element.run(Component {
             ui: RefCell::new(self),
         });
@@ -167,7 +174,17 @@ impl<'a> Ui<'a> {
     }
 
     pub fn absolute(&mut self, region: Region) -> &mut Self {
-        self.options.region = Some(region);
+        if matches!(self.pass, Pass::Render { .. }) {
+            self.options.region = Some(region);
+        }
+        self
+    }
+
+    pub fn relative(&mut self, region: Region) -> &mut Self {
+        if let Pass::Render { region: parent, .. } = &self.pass {
+            let child = region.offset(parent.x, parent.y);
+            self.options.region = Some(child);
+        }
         self
     }
 }
