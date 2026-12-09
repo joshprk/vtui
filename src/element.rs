@@ -94,7 +94,61 @@ impl Canvas<'_> {
     }
 
     /// Renders a [ratatui] widget into a region in virtual space.
-    pub fn widget(&mut self, region: Region, widget: impl Widget) {}
+    ///
+    /// The widget is opaque: it replaces every cell of the region, so a widget
+    /// drawn later fully covers one drawn earlier. It is laid out against the
+    /// whole region and then clipped to the canvas region and the buffer. A
+    /// region that is entirely clipped away allocates nothing.
+    ///
+    /// Regions larger than `u16::MAX` on a side are truncated to that size.
+    pub fn widget(&mut self, region: Region, widget: impl Widget) {
+        let region = Region {
+            width: region.width.min(u16::MAX as i32),
+            height: region.height.min(u16::MAX as i32),
+            ..region
+        };
+
+        // `region` is the widget's footprint in virtual space. Anything that
+        // moves widgets around, such as scroll offsets, should translate it
+        // here, before clipping.
+        let visible = region
+            .intersection(self.region)
+            .intersection(self.buffer.area.into());
+
+        if visible.width == 0 || visible.height == 0 {
+            return;
+        }
+
+        if visible == region {
+            let area = Rect::new(
+                region.x as u16,
+                region.y as u16,
+                region.width as u16,
+                region.height as u16,
+            );
+
+            for position in area.positions() {
+                self.buffer[position].reset();
+            }
+
+            widget.render(area, self.buffer);
+            return;
+        }
+
+        // Partially visible: render the whole widget off to the side, then copy
+        // the visible part. Rendering at the unclipped size keeps the layout
+        // the same no matter how much of it shows.
+        let area = Rect::new(0, 0, region.width as u16, region.height as u16);
+        let mut scratch = Buffer::empty(area);
+        widget.render(area, &mut scratch);
+
+        for y in visible.top()..visible.bottom() {
+            for x in visible.left()..visible.right() {
+                self.buffer[(x as u16, y as u16)]
+                    .clone_from(&scratch[((x - region.x) as u16, (y - region.y) as u16)]);
+            }
+        }
+    }
 }
 
 pub struct EventData<'a, E: Event> {
