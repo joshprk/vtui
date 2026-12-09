@@ -62,11 +62,17 @@ impl<T: Element + Clone> Runtime<T> {
 
         self.event(event.as_ref());
 
-        let budget = deadline.saturating_duration_since(Instant::now());
+        loop {
+            let budget = deadline.saturating_duration_since(Instant::now());
 
-        if !budget.is_zero() {
-            while let Ok(event) = self.bus.recv_timeout(budget) {
+            if budget.is_zero() {
+                break;
+            }
+
+            if let Some(event) = self.bus.recv_timeout(budget).ok() {
                 self.event(event.as_ref());
+            } else {
+                break;
             }
         }
     }
