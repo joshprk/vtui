@@ -3,6 +3,7 @@ pub use crate::launch::launch;
 pub mod events;
 pub mod identity;
 pub mod input;
+pub mod layout;
 
 pub mod prelude {
     pub use crate::element::{Component, Element};
@@ -17,7 +18,6 @@ pub mod prelude {
 mod drivers;
 mod element;
 mod launch;
-mod layout;
 mod runtime;
 mod state;
 
