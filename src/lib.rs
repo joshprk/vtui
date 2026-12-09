@@ -10,6 +10,7 @@ pub mod prelude {
         KeyCode, MediaKeyCode, ModifierKeyCode, ModifierKeyDirection, MouseButton,
         MouseScrollDirection,
     };
+    pub use crate::state::State;
     pub use vtui_macros::component;
 }
 
@@ -18,3 +19,10 @@ mod element;
 mod launch;
 mod layout;
 mod runtime;
+mod state;
+
+#[cfg(test)]
+extern crate self as vtui;
+
+#[cfg(test)]
+mod tests;

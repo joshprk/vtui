@@ -10,6 +10,7 @@ use crate::{
     drivers::Driver,
     element::{Element, Pass, Ui},
     identity::{Identity, IdentityMap},
+    state::{State, StateIdentity, StateOwner},
 };
 
 const MAX_BUS_BOUND: usize = 1024;
@@ -128,11 +129,27 @@ impl Context {
         self.epoch += 1;
     }
 
-    /// Marks the component as having run this epoch.
-    pub(crate) fn touch(&mut self, id: Identity) {
-        if let Some(record) = self.records.get_mut(&id) {
-            record.epoch = self.epoch;
-        }
+    /// Returns the state of component `id` in `slot`. The component's
+    /// record already exists, because `materialize` runs before its body.
+    pub(crate) fn state<'a, T: 'static>(
+        &mut self,
+        id: Identity,
+        slot: StateIdentity,
+        init: impl FnOnce() -> T,
+    ) -> State<'a, T> {
+        let record = self
+            .records
+            .get_mut(&id)
+            .expect("a component's record is created before its body runs");
+        record.state.state(slot, init)
+    }
+
+    /// Marks the component as having run this epoch, creating its record the
+    /// first time it runs.
+    pub(crate) fn materialize(&mut self, id: Identity) {
+        let epoch = self.epoch;
+        let record = self.records.entry(id).or_insert_with(|| Record::new(epoch));
+        record.epoch = epoch;
     }
 
     /// Drops the record of every component that did not run this epoch.
@@ -144,7 +161,18 @@ impl Context {
 
 /// Everything the runtime retains for one component between passes.
 pub struct Record {
-    /// The epoch this component last ran in. A new record must start at the
-    /// context's current epoch, or the next sweep drops it.
+    /// The epoch this component last ran in.
     epoch: u64,
+    state: StateOwner,
+}
+
+impl Record {
+    /// Creates a record that counts as having run in `epoch`, the context's
+    /// current one, so the next sweep keeps it.
+    fn new(epoch: u64) -> Self {
+        Self {
+            epoch,
+            state: StateOwner::default(),
+        }
+    }
 }

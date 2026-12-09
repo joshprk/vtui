@@ -3,6 +3,7 @@ use core::{
     cell::RefCell,
     hash::{Hash, Hasher},
     ops::Deref,
+    panic::Location,
 };
 
 use ratatui::buffer::Buffer;
@@ -13,6 +14,7 @@ use crate::{
     identity::Identity,
     layout::Region,
     runtime::{Context, Event},
+    state::{State, StateIdentity},
 };
 
 tiny_fn! {
@@ -32,6 +34,21 @@ pub struct Component<'a> {
 impl<'a> Component<'a> {
     pub fn id(&self) -> Identity {
         self.ui.borrow_mut().id
+    }
+
+    /// Returns state that persists across passes. `init` runs only the first
+    /// time, so it is the place for expensive setup.
+    ///
+    /// State is matched by call site, so it can be declared conditionally, and
+    /// it is dropped at the end of the first update in which this component
+    /// does not run. Two instances of the same unkeyed element at one call
+    /// site share their state; give them keys with `Ui::key`.
+    #[track_caller]
+    pub fn state<T: 'static>(&self, init: impl FnOnce() -> T) -> State<'a, T> {
+        let mut ui = self.ui.borrow_mut();
+        let id = ui.id;
+        ui.context
+            .state(id, StateIdentity::new::<T>(Location::caller()), init)
     }
 
     pub fn compose(self, callback: impl FnOnce(&mut Ui) + 'a) {
@@ -114,7 +131,7 @@ impl<'a> Ui<'a> {
     }
 
     pub(crate) fn run(self, element: impl Element + 'a) {
-        self.context.touch(self.id);
+        self.context.materialize(self.id);
 
         element.run(Component {
             ui: RefCell::new(self),
