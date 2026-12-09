@@ -159,6 +159,11 @@ impl Context {
         record.epoch = epoch;
     }
 
+    /// Returns the region component `id` was given in its last render pass.
+    pub(crate) fn last_region(&self, id: Identity) -> Option<Region> {
+        self.records.get(&id)?.last_region
+    }
+
     /// Records the region component `id` was given in its last render pass.
     pub(crate) fn set_last_region(&mut self, id: Identity, region: Region) {
         if let Some(record) = self.records.get_mut(&id) {

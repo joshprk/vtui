@@ -227,6 +227,23 @@ impl<'a> Ui<'a> {
         self
     }
 
+    /// Returns the region the next element will get: the one set by `absolute` or `relative`,
+    /// else this component's own. An update pass has no region of its own, so it reports the one
+    /// from the last render, or an empty one before the first render.
+    pub fn region(&self) -> Region {
+        if let Some(region) = self.options.region {
+            return region;
+        }
+
+        match &self.pass {
+            Pass::Render { region, .. } => *region,
+            Pass::Update { .. } => self
+                .context
+                .last_region(self.id)
+                .unwrap_or_else(Region::zeroed),
+        }
+    }
+
     pub fn absolute(&mut self, region: Region) -> &mut Self {
         if matches!(self.pass, Pass::Render { .. }) {
             self.options.region = Some(region);
