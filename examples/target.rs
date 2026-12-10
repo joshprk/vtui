@@ -38,7 +38,7 @@ fn App(c: Component) {
 
         if event.key == KeyCode::Char('a') {
             channel.spawn(|sender| {
-                let _ = sender.send("Hello from a thread".to_string());
+                sender.send("Hello from a thread".to_string()).unwrap();
             });
         }
     });

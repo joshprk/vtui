@@ -1,5 +1,7 @@
 use core::{marker::PhantomData, panic::Location};
 
+use thiserror::Error;
+
 use crate::{
     identity::Identity,
     runtime::{Event, RuntimeHandle},
@@ -89,6 +91,9 @@ impl<T: Send + 'static> ChannelRecv<T> {
 
 impl<T: Send + 'static> Event for ChannelRecv<T> {}
 
+/// The runtime has shut down, so the message was not delivered.
+#[derive(Debug, Error)]
+#[error("the runtime has shut down")]
 pub struct ChannelError;
 
 #[cfg(test)]
@@ -125,8 +130,8 @@ mod tests {
         runtime.event(&click());
         let (first, second) = channels.borrow().clone().unwrap();
 
-        ChannelSender(first).send("a".into()).ok().unwrap();
-        ChannelSender(second).send("b".into()).ok().unwrap();
+        ChannelSender(first).send("a".into()).unwrap();
+        ChannelSender(second).send("b".into()).unwrap();
         runtime.update();
 
         assert_eq!(

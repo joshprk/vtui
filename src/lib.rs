@@ -1,3 +1,4 @@
+pub use crate::channels::{Channel, ChannelError, ChannelRecv, ChannelSender};
 pub use crate::launch::launch;
 pub use crate::layout::Region;
 pub use crate::state::State;

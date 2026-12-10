@@ -14,8 +14,3 @@ which is a starting point.
 There are no scroll offsets. Apps slice their own content and track the viewport by hand. Offsets
 should be simple to add to `Canvas::widget`: translate the region by the offset before it is
 clipped.
-
-## Channels
-
-There is no way to do background work. Anything slow, such as reading a large file, blocks the UI
-thread. Channels will let work run off-thread and send its results back to a component as events.
