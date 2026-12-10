@@ -1,5 +1,4 @@
 use core::{marker::PhantomData, panic::Location};
-use std::ops::Deref;
 
 use crate::{
     identity::Identity,
@@ -74,7 +73,7 @@ impl<T: Send + 'static> ChannelSender<T> {
 pub struct ChannelRecv<T: Send + 'static> {
     component_id: Identity,
     location: &'static Location<'static>,
-    data: T,
+    pub data: T,
 }
 
 impl<T: Send + 'static> ChannelRecv<T> {
@@ -89,14 +88,6 @@ impl<T: Send + 'static> ChannelRecv<T> {
 }
 
 impl<T: Send + 'static> Event for ChannelRecv<T> {}
-
-impl<T: Send + 'static> Deref for ChannelRecv<T> {
-    type Target = T;
-
-    fn deref(&self) -> &Self::Target {
-        &self.data
-    }
-}
 
 pub struct ChannelError;
 
@@ -116,9 +107,9 @@ mod tests {
     fn Pair(c: Component, log: Log, channels: Channels) {
         let first_log = log.clone();
         let first = c
-            .channel::<String>(move |msg| first_log.borrow_mut().push(("first", (***msg).clone())));
+            .channel::<String>(move |msg| first_log.borrow_mut().push(("first", msg.data.clone())));
         let second =
-            c.channel::<String>(move |msg| log.borrow_mut().push(("second", (***msg).clone())));
+            c.channel::<String>(move |msg| log.borrow_mut().push(("second", msg.data.clone())));
         channels.borrow_mut().replace((first, second));
     }
 

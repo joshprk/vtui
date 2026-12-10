@@ -7,7 +7,7 @@ fn App(c: Component) {
     let message = c.state(String::new);
 
     let channel = c.channel::<String>(move |event| {
-        message.set(|text| *text = (***event).clone());
+        message.set(|text| *text = event.data.clone());
         counter.set(|count| *count += 1);
     });
 
