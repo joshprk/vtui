@@ -16,6 +16,7 @@ pub mod prelude {
     pub use vtui_macros::component;
 }
 
+mod channels;
 mod drivers;
 mod element;
 mod launch;

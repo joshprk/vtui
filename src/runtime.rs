@@ -130,14 +130,10 @@ impl Context {
         self.exit_requested = true;
     }
 
-    /// Starts a new epoch. Only updates start one, so a render pass stamps the
-    /// previous epoch and can never keep a record alive through the next sweep.
     pub(crate) fn increment_epoch(&mut self) {
         self.epoch += 1;
     }
 
-    /// Returns the state of component `id` in `slot`. The component's
-    /// record already exists, because `materialize` runs before its body.
     pub(crate) fn state<'a, T: 'static>(
         &mut self,
         id: Identity,
@@ -151,20 +147,16 @@ impl Context {
         record.state.state(slot, init)
     }
 
-    /// Marks the component as having run this epoch, creating its record the
-    /// first time it runs.
     pub(crate) fn materialize(&mut self, id: Identity) {
         let epoch = self.epoch;
         let record = self.records.entry(id).or_insert_with(|| Record::new(epoch));
         record.epoch = epoch;
     }
 
-    /// Returns the region component `id` was given in its last render pass.
     pub(crate) fn last_region(&self, id: Identity) -> Option<Region> {
         self.records.get(&id)?.last_region
     }
 
-    /// Records the region component `id` was given in its last render pass.
     pub(crate) fn set_last_region(&mut self, id: Identity, region: Region) {
         if let Some(record) = self.records.get_mut(&id) {
             record.last_region = Some(region);
@@ -176,20 +168,19 @@ impl Context {
         let epoch = self.epoch;
         self.records.retain(|_, record| record.epoch == epoch);
     }
+
+    pub(crate) fn handle(&self) -> &RuntimeHandle {
+        &self.handle
+    }
 }
 
-/// Everything the runtime retains for one component between passes.
 pub struct Record {
-    /// The epoch this component last ran in.
     epoch: u64,
     state: StateOwner,
-    /// The region this component had in its last render pass.
     last_region: Option<Region>,
 }
 
 impl Record {
-    /// Creates a record that counts as having run in `epoch`, the context's
-    /// current one, so the next sweep keeps it.
     fn new(epoch: u64) -> Self {
         Self {
             epoch,

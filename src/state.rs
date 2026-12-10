@@ -105,6 +105,7 @@ mod tests {
     use std::{cell::Cell, rc::Rc};
 
     use crate::{
+        State,
         events::MouseDown,
         prelude::*,
         runtime::Runtime,
