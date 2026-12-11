@@ -11,7 +11,7 @@ use crate::{
 struct LaunchBuilder;
 
 impl LaunchBuilder {
-    fn launch(self, root: impl Element) -> Result<(), LaunchError> {
+    fn launch(self, root: impl Element + Clone) -> Result<(), LaunchError> {
         let mut runtime = Runtime::new(root);
         let mut driver = CrosstermDriver::new(io::stdout())?;
         let handle = runtime.handle();
@@ -39,6 +39,6 @@ pub enum LaunchError {
     Io(#[from] io::Error),
 }
 
-pub fn launch(root: impl Element) {
+pub fn launch(root: impl Element + Clone) {
     LaunchBuilder.launch(root).unwrap();
 }

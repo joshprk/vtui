@@ -1,14 +1,16 @@
 use core::{any::Any, time::Duration};
 use std::{
+    cell::Cell,
     sync::mpsc::{Receiver, SendError, SyncSender, sync_channel},
     time::Instant,
 };
 
+use bumpalo::Bump;
 use ratatui::backend::Backend;
 
 use crate::{
     drivers::Driver,
-    element::{Element, Pass, Ui},
+    element::{Element, Pass},
 };
 
 const MAX_BUS_BOUND: usize = 1024;
@@ -20,17 +22,19 @@ pub trait Event: Any + Send {}
 
 pub struct Runtime<T: Element> {
     bus: Receiver<Message>,
+    bump: Bump,
     context: Context,
     root: T,
 }
 
-impl<T: Element> Runtime<T> {
+impl<T: Element + Clone> Runtime<T> {
     pub fn new(root: T) -> Self {
         let (tx, rx) = sync_channel(MAX_BUS_BOUND);
         let handle = RuntimeHandle(tx);
 
         Self {
             bus: rx,
+            bump: Bump::default(),
             context: Context::from(handle),
             root,
         }
@@ -45,10 +49,12 @@ impl<T: Element> Runtime<T> {
         driver: &mut D,
     ) -> Result<(), <D::Backend as Backend>::Error> {
         driver.terminal().draw(|frame| {
-            let buffer = frame.buffer_mut();
-            let region = buffer.area.into();
-            let mut ui = Ui::new(&mut self.context, Pass::Render { buffer, region });
-            ui.element(self.root.clone());
+            let root = self.root.clone();
+            Pass::Render {
+                context: &self.context,
+                buffer: frame.buffer_mut().into(),
+            }
+            .run(root);
         })?;
 
         Ok(())
@@ -60,29 +66,38 @@ impl<T: Element> Runtime<T> {
 
         self.event(event.as_ref());
 
-        let budget = deadline.saturating_duration_since(Instant::now());
+        loop {
+            let budget = deadline.saturating_duration_since(Instant::now());
 
-        if !budget.is_zero() {
-            while let Ok(event) = self.bus.recv_timeout(budget) {
+            if budget.is_zero() {
+                break;
+            }
+
+            if let Some(event) = self.bus.recv_timeout(budget).ok() {
                 self.event(event.as_ref());
+            } else {
+                break;
             }
         }
-
-    }
-
-    pub fn event(&mut self, event: &dyn Event) {
-        let mut ui = Ui::new(
-            &mut self.context,
-            Pass::Update {
-                event,
-                deferred: None,
-            },
-        );
-        ui.element(self.root.clone());
     }
 
     pub fn should_exit(&self) -> bool {
         self.context.exit_requested
+    }
+
+    pub(crate) fn event(&mut self, event: &dyn Event) {
+        let root = self.root.clone();
+        let pass = Pass::Update {
+            context: (&mut self.context).into(),
+            event,
+            bump: &self.bump,
+            deferred: Cell::new(None),
+        };
+
+        pass.run(root);
+        pass.execute();
+
+        self.bump.reset();
     }
 }
 
